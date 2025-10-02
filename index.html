@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>Endless Vacation Cassette Player</title>
+
+  <style>
+
+    @font-face{
+      font-family:'Digital7';
+      src:url('fonts/digital-7.ttf') format('truetype');
+      font-display:swap;
+    }
+    @font-face{
+      font-family:'CondensedSans';
+      src:url('fonts/DINCondensed.ttf') format('truetype');
+      font-display:swap;
+    }
+
+    :root{
+      --metal-0:#d7d9dc;  
+      --metal-1:#c1c4c7; 
+      --metal-2:#a9adb2;
+      --bevel-0:rgba(255,255,255,.85);
+
+      --lcd-top:#bfe89b;
+      --lcd-mid:#b0e08e;
+      --lcd-btm:#9fd07d;
+      --lcd-border:#9fcf7f;
+      --lcd-text:#0b2d12;
+
+      --led-on:#45e06f;
+      --ink:#1f2428;
+      --shadow:0 18px 50px rgba(0,0,0,.30);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+
+    body{
+      margin:0;
+      background:#000;
+      color:var(--ink);
+      font-family:'Digital7', ui-monospace, Menlo, Consolas, monospace;
+      display:block;
+    }
+
+    .page-panel{
+      background:#e9eaec;
+      border-radius:36px;
+      box-shadow:
+        0 18px 50px rgba(0,0,0,.25),
+        inset 0 1px 0 rgba(255,255,255,.8),
+        inset 0 -2px 6px rgba(0,0,0,.08);
+      width:min(680px,94vw);
+
+      height: calc(100svh - 24px);
+      margin:12px auto;
+
+      padding:
+        max(24px, env(safe-area-inset-top))
+        max(18px, env(safe-area-inset-right))
+        max(24px, env(safe-area-inset-bottom))
+        max(18px, env(safe-area-inset-left));
+
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;  
+      gap:32px;                
+      overflow:hidden;
+    }
+    @supports (height: 100dvh){
+      .page-panel{ height: calc(100dvh - 24px); }
+    }
+
+    .page-panel .wrap{ width:100%; padding:0; }
+
+
+    .deck{
+      position:relative;
+      border-radius:18px;
+      padding:18px 18px 16px;
+      background:linear-gradient(180deg, var(--metal-0), var(--metal-1) 55%, var(--metal-2));
+      overflow:hidden;
+      box-shadow:
+        var(--shadow),
+        inset 0 1px 0 var(--bevel-0),
+        inset 0 -2px 10px rgba(0,0,0,.15);
+      border:1px solid rgba(0,0,0,.1);
+    }
+    .deck::before{
+      content:"";
+      position:absolute; inset:0; pointer-events:none;
+      background:repeating-linear-gradient(90deg,
+                 rgba(255,255,255,.12) 0 1px,
+                 rgba(0,0,0,.06) 1px 2px);
+      mix-blend-mode:overlay; opacity:.35;
+    }
+
+    /* 顶栏 */
+    .top-bar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .top-bar-text{
+      font-family:'CondensedSans','Arial Narrow',sans-serif;
+      font-size:10px; letter-spacing:.22em; text-transform:uppercase; color:#6c737a;
+    }
+    .led{ width:8px; height:8px; border-radius:50%; background:#3aa651; margin-left:6px; transition:.2s; box-shadow:0 0 0 rgba(69,224,111,0) }
+    .led.on{ background:var(--led-on); box-shadow:0 0 10px var(--led-on) }
+
+    .screen{
+      position:relative;
+      border-radius:14px; padding:12px;
+      background:linear-gradient(180deg, var(--lcd-top) 0%, var(--lcd-mid) 55%, var(--lcd-btm) 100%);
+      border:2px solid var(--lcd-border);
+      color:var(--lcd-text);
+      text-shadow:0 1px 0 rgba(255,255,255,.35);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.9),
+                  inset 0 -2px 10px rgba(0,0,0,.10),
+                  0 4px 14px rgba(0,0,0,.25);
+      overflow:hidden;
+    }
+    .screen::after{
+      content:""; position:absolute; inset:0; pointer-events:none;
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,.06) 0 1px, rgba(255,255,255,.05) 1px 2px),
+        radial-gradient(1200px 60px at 50% 30%, rgba(0,0,0,.10), transparent 60%),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, rgba(255,255,255,.04) 2px 4px);
+      opacity:.28; mix-blend-mode:multiply;
+    }
+
+    .status{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+    .status-left{ display:flex; align-items:center; gap:8px; }
+    .stat-text{ font-size:12px; letter-spacing:.12em; }
+    .battery{ position:relative; width:24px; height:12px; border:2px solid var(--lcd-text); border-radius:2px; background:rgba(255,255,255,.25) }
+    .battery::after{ content:""; position:absolute; right:-4px; top:3px; width:4px; height:6px; background:var(--lcd-text); border-radius:1px }
+    .battery i{ position:absolute; left:1px; top:1px; bottom:1px; width:14px; background:linear-gradient(180deg,#0e3629,#1e6a52); border-radius:1px; }
+    .loop::before{ content:"\21BB"; font-size:14px; display:inline-block; transform:translateY(1px); }
+    .status-right{ display:flex; align-items:center; gap:6px; max-width:60% }
+    .title-window{ display:flex; align-items:center; overflow:hidden; height:20px; min-width:100px; max-width:100% }
+    .title{ white-space:nowrap; font-size:12px; line-height:1 }
+    .marquee{ animation:marquee 12s linear infinite }
+    @keyframes marquee{ from{transform:translateX(100%)} to{transform:translateX(-100%)} }
+    .time-row{ display:flex; align-items:center; justify-content:center }
+    .time{ font-size:52px; letter-spacing:.08em; text-align:center }
+    .colon{ transition:opacity .25s }
+    .colon.off{ opacity:.15 }
+
+    .controls{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:18px }
+    .btn{
+      flex:1; padding:16px 0; border:none; border-radius:14px;
+      background:linear-gradient(180deg, #e9ebee, #d5d7da);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.9),
+                  inset 0 -3px 10px rgba(0,0,0,.10),
+                  0 6px 18px rgba(0,0,0,.25);
+      color:#2a2f33; cursor:pointer; user-select:none;
+      font-family:'CondensedSans','Arial Narrow',sans-serif; font-size:16px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+      transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+    }
+    .btn.small{ padding:14px 0 }
+    .btn .icon{ font-size:18px }
+    .btn:hover{ filter:brightness(1.04) }
+    .btn:active{
+      transform:translateY(1px);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.20), 0 3px 10px rgba(0,0,0,.28);
+    }
+
+    .speaker{
+      width:min(340px, 78%);
+      aspect-ratio:1/1;
+      margin:0; 
+      border-radius:50%;
+      filter:drop-shadow(0 1px 0 rgba(255,255,255,.6)) drop-shadow(0 4px 10px rgba(0,0,0,.15));
+    }
+    .speaker svg{ display:block; width:100%; height:100%; opacity:.9 }
+
+    @media (max-height: 700px){
+      .page-panel{
+        height:auto;
+        justify-content:flex-start;
+        padding:16px 14px 24px;
+        gap:24px;
+      }
+      .speaker{ margin-top:16px; }
+    }
+
+    :root{ --page-blur:0px }
+    .blur-overlay{
+      position:fixed; inset:0; pointer-events:none; z-index:9999;
+      backdrop-filter:blur(var(--page-blur)); -webkit-backdrop-filter:blur(var(--page-blur));
+      background:rgba(255,255,255,0.02);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page-panel">
+    <div class="wrap">
+      <div class="deck" role="region" aria-label="Cassette Player">
+        <div class="top-bar">
+          <div class="top-bar-text">AUTO REVERSE</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="top-bar-text">TAPE RUN</span><span class="led" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="screen" id="screen">
+          <div class="status">
+            <div class="status-left">
+              <span class="battery" aria-hidden="true"><i></i></span>
+              <span class="stat-text">ST</span>
+              <span class="stat-text">ON</span>
+              <span class="loop" aria-hidden="true"></span>
+            </div>
+            <div class="status-right">
+              <span class="stat-text">PLAYING:</span>
+              <div class="title-window" aria-live="polite" aria-atomic="true">
+                <div class="title" id="title">—</div>
+              </div>
+            </div>
+          </div>
+
+
+          <div class="time-row">
+            <div class="time" id="time">
+              <span id="mm">00</span><span class="colon" id="colon">:</span><span id="ss">00</span>
+            </div>
+          </div>
+        </div>
+
+  
+        <div class="controls">
+          <button class="btn small" id="prev"><span class="icon">⏮︎</span></button>
+          <button class="btn" id="play"><span class="icon" id="playIcon">▶︎</span></button>
+          <button class="btn small" id="next"><span class="icon">⏭︎</span></button>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="speaker" aria-hidden="true">
+      <svg viewBox="0 0 200 200" width="100%" height="100%" role="img">
+        <g fill="none" stroke="#3a3a3a" stroke-width="1.2" stroke-linecap="round">
+          <circle cx="100" cy="100" r="10"  stroke-dasharray="0 7"/>
+          <circle cx="100" cy="100" r="15"  stroke-dasharray="0 7"/>
+          <circle cx="100" cy="100" r="20"  stroke-dasharray="0 8"/>
+          <circle cx="100" cy="100" r="25"  stroke-dasharray="0 8"/>
+          <circle cx="100" cy="100" r="30"  stroke-dasharray="0 9"/>
+          <circle cx="100" cy="100" r="35"  stroke-dasharray="0 9"/>
+          <circle cx="100" cy="100" r="40"  stroke-dasharray="0 9"/>
+          <circle cx="100" cy="100" r="45"  stroke-dasharray="0 10"/>
+          <circle cx="100" cy="100" r="50"  stroke-dasharray="0 10"/>
+          <circle cx="100" cy="100" r="55"  stroke-dasharray="0 10"/>
+          <circle cx="100" cy="100" r="60"  stroke-dasharray="0 11"/>
+          <circle cx="100" cy="100" r="65"  stroke-dasharray="0 11"/>
+          <circle cx="100" cy="100" r="70"  stroke-dasharray="0 11"/>
+          <circle cx="100" cy="100" r="75"  stroke-dasharray="0 12"/>
+          <circle cx="100" cy="100" r="80"  stroke-dasharray="0 12"/>
+          <circle cx="100" cy="100" r="85"  stroke-dasharray="0 12"/>
+          <circle cx="100" cy="100" r="90"  stroke-dasharray="0 13"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 音频元素 -->
+  <audio id="audio" preload="auto" playsinline></audio>
+
+  <script>
+    const TRACKS = [
+      { file: '家.mp3',       title: 'Track 1 — Recording at Home (Recording)' },
+      { file: '小吃.mp3',     title: 'Track 2 — Street Snack Stall, Evening (Recording)' },
+      { file: '玩具.mp3',     title: 'Track 3 — Toys (Recording)' },
+      { file: '百货大楼.mp3', title: 'Track 4 — Department Store, Weekend Crowd (Recording)' },
+      { file: '电影放映机.mp3', title: 'Track 5 — Screening Night (Recording)' },
+    ];
+    const AUDIO_PATH = 'm/';
+
+    const audio    = document.getElementById('audio');
+    const titleEl  = document.getElementById('title');
+    const playBtn  = document.getElementById('play');
+    const playIcon = document.getElementById('playIcon');
+    const nextBtn  = document.getElementById('next');
+    const prevBtn  = document.getElementById('prev');
+    const led      = document.querySelector('.led');
+    const mmEl     = document.getElementById('mm');
+    const ssEl     = document.getElementById('ss');
+    const colonEl  = document.getElementById('colon');
+
+    let index = 0; // 顺序播放，从 Track 1 开始
+
+    function load(i){
+      const track = TRACKS[i];
+      audio.src = AUDIO_PATH + track.file;
+      audio.load();
+      setTitle(track.title);
+      updateTime(0);
+    }
+    function setTitle(text){
+      titleEl.textContent = text;
+      requestAnimationFrame(() => {
+        const needsScroll = titleEl.scrollWidth > titleEl.parentElement.clientWidth;
+        titleEl.classList.toggle('marquee', needsScroll);
+      });
+    }
+    function updateTime(sec){
+      const m = Math.floor(sec / 60).toString().padStart(2,'0');
+      const s = Math.floor(sec % 60).toString().padStart(2,'0');
+      mmEl.textContent = m; ssEl.textContent = s;
+    }
+
+    function play(){ audio.play(); playIcon.textContent = '\u23F8\uFE0E'; led.classList.add('on'); } // ⏸︎
+    function pause(){ audio.pause(); playIcon.textContent = '\u25B6\uFE0E'; led.classList.remove('on'); } // ▶︎
+
+    playBtn.addEventListener('click', () => { if(audio.paused) play(); else pause(); });
+    nextBtn.addEventListener('click', () => { index=(index+1)%TRACKS.length; load(index); play(); });
+    prevBtn.addEventListener('click', () => { index=(index-1+TRACKS.length)%TRACKS.length; load(index); play(); });
+
+    audio.addEventListener('timeupdate', () => updateTime(audio.currentTime || 0));
+    audio.addEventListener('ended', () => { index=(index+1)%TRACKS.length; load(index); play(); });
+
+    setInterval(() => { colonEl.classList.toggle('off'); }, 1000);
+
+
+    document.addEventListener('DOMContentLoaded', () => {
+      load(index);
+      audio.play().then(()=>{ led.classList.add('on'); }).catch(()=>{});
+    });
+    window.addEventListener('touchstart', function one(){
+      if(audio.paused){ audio.play().catch(()=>{}); }
+      led.classList.add('on');
+      window.removeEventListener('touchstart', one, {passive:true});
+    }, {passive:true});
+  </script>
+
+  <div class="blur-overlay"></div>
+</body>
+</html>
